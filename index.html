@@ -177,6 +177,16 @@ button.ghost{background:transparent}
         <div id="remList"></div>
       </div>
       <div class="panel add">
+        <h2>Colônia Férias UP!</h2>
+        <p class="hint">Sessões previstas, a confirmar com a UP!. Vale para os dois cenários.</p>
+        <div id="upList"></div>
+        <div class="form" style="margin-top:8px">
+          <label>Nova sessão<input id="upNew" type="date" min="2027-01-01" max="2027-12-31"></label>
+          <label>&nbsp;<button id="upAdd">Adicionar sessão</button></label>
+        </div>
+        <div style="margin-top:6px"><button class="x" id="upReset">Voltar às datas sugeridas</button></div>
+      </div>
+      <div class="panel add">
         <h2>Adicionar evento</h2>
         <div class="form">
           <label class="full">Nome<input id="nName" placeholder="Ex.: Workshop de bateria"></label>
@@ -234,7 +244,8 @@ const RANGES=[
  ['2027-10-30','2027-11-02','emd','Emenda de Finados'],
  ['2027-11-13','2027-11-15','emd','Feriadão da Proclamação'],
  ['2027-12-13','2027-12-31','rec','Recesso de fim de ano']];
-const UP={'2027-01-22':'Férias UP! (verão)','2027-01-29':'Férias UP! (verão)','2027-02-20':'Férias UP! (verão)','2027-07-16':'Férias UP! (inverno)','2027-07-23':'Férias UP! (inverno)','2027-07-28':'Férias UP! (inverno)'};
+const UP_DEF=['2027-01-22','2027-01-29','2027-02-20','2027-07-16','2027-07-23','2027-07-28'];
+let UP={};
 const CLASSES_START='2027-01-11';
 const block={}; // data -> {cls, why}
 RANGES.forEach(([a,b,cls,why])=>{for(let d=parse(a);d<=parse(b);d=add(d,1)){const k=iso(d);if(!block[k])block[k]={cls,why}}});
@@ -249,14 +260,17 @@ const fresh=k=>SC[k].map(([n,d])=>mk(n,d));
 let st={cur:'A',sets:{A:fresh('A'),B:fresh('B')},changed:{A:false,B:false},removed:{A:[],B:[]},enem1:'',enem2:'',extra:''};
 try{const s=JSON.parse(localStorage.getItem(KEY+'-v2')||'null');if(s&&s.sets&&s.sets.A&&s.sets.B){st=s;uid=s.sets.A.length+s.sets.B.length+100}}catch(e){}
 Object.defineProperty(st,'events',{get(){return st.sets[st.cur]},set(v){st.sets[st.cur]=v},enumerable:false,configurable:true});
-const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,removed:st.removed,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,removed:st.removed,up:st.up,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
 const touch=()=>{st.changed[st.cur]=true};
 if(!st.removed)st.removed={A:[],B:[]};
+if(!Array.isArray(st.up))st.up=[...UP_DEF];
+function upMap(){UP={};st.up.forEach(d=>{UP[d]='Colônia Férias UP!'})}
 let sel=null,mode='prep';const openCards=new Set();
 
 function extraBlocks(){const m={};if(st.enem1)m[st.enem1]='ENEM';if(st.enem2)m[st.enem2]='ENEM';if(st.extra)m[st.extra]='Data indisponível';return m}
 
 function analyze(){
+  upMap();
   const ev=[...st.events].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   const ex=extraBlocks();
   const evDates=new Set(ev.map(e=>e.date));
@@ -378,6 +392,13 @@ function render(){
     const rm=card.querySelector('.rm');if(rm)rm.addEventListener('click',()=>{const o=st.events.find(z=>z.id===e.id);st.events=st.events.filter(z=>z.id!==e.id);st.removed[st.cur].unshift({id:o.id,name:o.name,date:o.date,prep:o.prep});openCards.delete(e.id);if(sel===e.id)sel=null;touch();save();render();toast('"'+o.name+'" foi para Eventos removidos')});
     L.appendChild(card);
   });
+  const UL=document.getElementById('upList');UL.innerHTML='';
+  [...st.up].sort().forEach(k=>{const row=document.createElement('div');row.className='remrow';row.style.borderStyle='solid';
+    const conf=FER[k]||COM[k]||(block[k]&&block[k].cls==='emd'?block[k].why:'')||(byDate[k]?'dia de '+byDate[k].name:'');
+    row.innerHTML=`<input type="date" value="${k}" min="2027-01-01" max="2027-12-31" aria-label="Data da sessão" style="font:inherit;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)"><span class="nm" style="font-size:12px">${['dom','seg','ter','qua','qui','sex','sáb'][parse(k).getDay()]}${conf?` · <span style="color:var(--warn)">cai em ${conf}</span>`:''}</span><button class="x">Remover</button>`;
+    row.querySelector('input').onchange=x=>{const v=x.target.value;if(!v)return;if(st.up.includes(v)){toast('Já há sessão em '+br(v));render();return}st.up=st.up.map(d=>d===k?v:d);save();render();toast('Sessão movida para '+br(v))};
+    row.querySelector('.x').onclick=()=>{st.up=st.up.filter(d=>d!==k);save();render();toast('Sessão de '+br(k)+' removida')};
+    UL.appendChild(row)});
   const rem=st.removed[st.cur]||[];const RP=document.getElementById('remPanel'),RL=document.getElementById('remList');
   RP.style.display=rem.length?'':'none';RL.innerHTML='';
   rem.forEach((r,i)=>{const row=document.createElement('div');row.className='remrow';
@@ -407,6 +428,8 @@ function load(s){st.cur=s;sel=null;save();render()}
 document.getElementById('bReset').onclick=()=>{if(!st.changed[st.cur])return toast('O Cenário '+st.cur+' já está como o original');if(!confirm('Voltar o Cenário '+st.cur+' ao original? As suas mudanças nele serão desfeitas.'))return;st.sets[st.cur]=fresh(st.cur);st.removed[st.cur]=[];st.changed[st.cur]=false;sel=null;save();render();toast('Cenário '+st.cur+' restaurado')};
 document.getElementById('bA').onclick=()=>load('A');
 document.getElementById('bB').onclick=()=>load('B');
+document.getElementById('upAdd').onclick=()=>{const v=document.getElementById('upNew').value;if(!v)return toast('Escolha a data da sessão');if(st.up.includes(v))return toast('Já há sessão em '+br(v));st.up.push(v);document.getElementById('upNew').value='';save();render();toast('Sessão adicionada em '+br(v))};
+document.getElementById('upReset').onclick=()=>{if(!confirm('Voltar a colônia às 6 datas sugeridas?'))return;st.up=[...UP_DEF];save();render()};
 document.getElementById('bCancel').onclick=()=>{sel=null;mode='prep';render()};
 document.getElementById('bMove').onclick=()=>{mode='move';render()};
 document.getElementById('bAuto').onclick=()=>{const o=st.events.find(x=>x.id===sel);if(o){delete o.prep;touch();save();render();toast('Dias de preparo voltaram ao automático')}};
