@@ -117,6 +117,9 @@ button.ghost{background:transparent}
 .x{border:0;background:transparent;color:var(--soft);min-height:auto;padding:4px 8px;font-size:12.5px;text-decoration:underline}
 .more{border:0;background:var(--bg);color:var(--soft);min-height:30px;min-width:30px;padding:0;border-radius:6px;font-size:13px}
 .det{border-top:1px solid var(--line);margin-top:8px;padding-top:2px}
+.remrow{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px}
+.remrow .nm{flex:1;min-width:0;color:var(--soft)}
+.remrow .back{min-height:32px;padding:4px 10px}
 .evc .top .tag{flex:none}
 .evc .nm{flex:1;font-weight:600;min-width:0;line-height:1.3}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -167,6 +170,11 @@ button.ghost{background:transparent}
         <h2>Eventos do ano</h2>
         <p class="hint">Toque num evento para ver a janela de preparo dele no calendário e marcar ou desmarcar os dias. Para mudar a data, use "Mover para outra data" ou arraste no computador.</p>
         <div id="list"></div>
+      </div>
+      <div class="panel" id="remPanel" style="display:none">
+        <h2>Eventos removidos</h2>
+        <p class="hint">Devolva com um toque. Ele volta na mesma data em que estava.</p>
+        <div id="remList"></div>
       </div>
       <div class="panel add">
         <h2>Adicionar evento</h2>
@@ -238,11 +246,12 @@ let uid=1;
 const mk=(n,d)=>({id:'e'+(uid++),name:n,date:d});
 const KEY='neon-simulador-2027';
 const fresh=k=>SC[k].map(([n,d])=>mk(n,d));
-let st={cur:'A',sets:{A:fresh('A'),B:fresh('B')},changed:{A:false,B:false},enem1:'',enem2:'',extra:''};
+let st={cur:'A',sets:{A:fresh('A'),B:fresh('B')},changed:{A:false,B:false},removed:{A:[],B:[]},enem1:'',enem2:'',extra:''};
 try{const s=JSON.parse(localStorage.getItem(KEY+'-v2')||'null');if(s&&s.sets&&s.sets.A&&s.sets.B){st=s;uid=s.sets.A.length+s.sets.B.length+100}}catch(e){}
 Object.defineProperty(st,'events',{get(){return st.sets[st.cur]},set(v){st.sets[st.cur]=v},enumerable:false,configurable:true});
-const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,removed:st.removed,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
 const touch=()=>{st.changed[st.cur]=true};
+if(!st.removed)st.removed={A:[],B:[]};
 let sel=null,mode='prep';const openCards=new Set();
 
 function extraBlocks(){const m={};if(st.enem1)m[st.enem1]='ENEM';if(st.enem2)m[st.enem2]='ENEM';if(st.extra)m[st.extra]='Data indisponível';return m}
@@ -366,9 +375,17 @@ function render(){
     card.querySelector('.more').addEventListener('click',()=>{if(isOpen){openCards.delete(e.id);if(sel===e.id)sel=null}else openCards.add(e.id);render()});
     card.addEventListener('click',x=>{if(x.target.closest('input,button'))return;sel=sel===e.id?null:e.id;mode='prep';render()});
     const inp=card.querySelector('input');if(inp)inp.addEventListener('change',()=>{const o=st.events.find(z=>z.id===e.id);o.name=inp.value.trim()||o.name;touch();save();render()});
-    const rm=card.querySelector('.rm');if(rm)rm.addEventListener('click',()=>{if(!confirm('Remover "'+e.name+'" da simulação?'))return;st.events=st.events.filter(z=>z.id!==e.id);if(sel===e.id)sel=null;touch();save();render()});
+    const rm=card.querySelector('.rm');if(rm)rm.addEventListener('click',()=>{const o=st.events.find(z=>z.id===e.id);st.events=st.events.filter(z=>z.id!==e.id);st.removed[st.cur].unshift({id:o.id,name:o.name,date:o.date,prep:o.prep});openCards.delete(e.id);if(sel===e.id)sel=null;touch();save();render();toast('"'+o.name+'" foi para Eventos removidos')});
     L.appendChild(card);
   });
+  const rem=st.removed[st.cur]||[];const RP=document.getElementById('remPanel'),RL=document.getElementById('remList');
+  RP.style.display=rem.length?'':'none';RL.innerHTML='';
+  rem.forEach((r,i)=>{const row=document.createElement('div');row.className='remrow';
+    row.innerHTML=`<span class="date" style="opacity:.7">${br(r.date)}</span><span class="nm">${r.name.replace(/</g,'&lt;')}</span><button class="back">Devolver</button><button class="x del" title="Excluir de vez">Excluir</button>`;
+    row.querySelector('.back').onclick=()=>{st.removed[st.cur].splice(i,1);const o={id:r.id,name:r.name,date:r.date};if(r.prep)o.prep=r.prep;st.events.push(o);touch();save();
+      if(st.events.some(x=>x.date===r.date&&x.id!==r.id)){sel=r.id;mode='move';render();toast('Já há outro evento em '+br(r.date)+': toque no novo dia para "'+r.name+'"')}else{render();toast('"'+r.name+'" voltou para '+br(r.date))}};
+    row.querySelector('.del').onclick=()=>{if(!confirm('Excluir "'+r.name+'" de vez? Ele sai também da lista de removidos.'))return;st.removed[st.cur].splice(i,1);save();render()};
+    RL.appendChild(row)});
   document.getElementById('bA').classList.toggle('on',st.cur==='A');
   document.getElementById('bB').classList.toggle('on',st.cur==='B');
   document.getElementById('mod').textContent=st.changed[st.cur]?'Cenário '+st.cur+' com alterações suas (salvas neste aparelho)':'Cenário '+st.cur+' original';
@@ -387,7 +404,7 @@ function togglePrep(id,k){
   o.prep=[...cur].sort();touch();save();render();
 }
 function load(s){st.cur=s;sel=null;save();render()}
-document.getElementById('bReset').onclick=()=>{if(!st.changed[st.cur])return toast('O Cenário '+st.cur+' já está como o original');if(!confirm('Voltar o Cenário '+st.cur+' ao original? As suas mudanças nele serão desfeitas.'))return;st.sets[st.cur]=fresh(st.cur);st.changed[st.cur]=false;sel=null;save();render();toast('Cenário '+st.cur+' restaurado')};
+document.getElementById('bReset').onclick=()=>{if(!st.changed[st.cur])return toast('O Cenário '+st.cur+' já está como o original');if(!confirm('Voltar o Cenário '+st.cur+' ao original? As suas mudanças nele serão desfeitas.'))return;st.sets[st.cur]=fresh(st.cur);st.removed[st.cur]=[];st.changed[st.cur]=false;sel=null;save();render();toast('Cenário '+st.cur+' restaurado')};
 document.getElementById('bA').onclick=()=>load('A');
 document.getElementById('bB').onclick=()=>load('B');
 document.getElementById('bCancel').onclick=()=>{sel=null;mode='prep';render()};
