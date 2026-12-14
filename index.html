@@ -77,6 +77,7 @@ button.ghost{background:transparent}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .panel h2{margin:0 0 8px;font-family:Poppins,sans-serif;font-size:15px}
 .hint{color:var(--soft);font-size:12.5px;margin:0}
+#mod{margin-left:4px}
 .evc{border:1px solid var(--line);border-left:4px solid var(--ev-line);border-radius:10px;padding:10px 12px;margin-top:8px;background:var(--card);cursor:pointer}
 .evc.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .evc.hasbad{border-left-color:var(--bad)}
@@ -114,8 +115,10 @@ button.ghost{background:transparent}
 <div class="grad"></div>
 <div class="wrap">
   <div class="bar">
-    <button id="bA">Carregar Cenário A</button>
-    <button id="bB">Carregar Cenário B</button>
+    <button id="bA">Cenário A</button>
+    <button id="bB">Cenário B</button>
+    <button id="bReset" class="ghost">Restaurar este cenário</button>
+    <span id="mod" class="hint"></span>
     <span class="spacer"></span>
     <button id="bTheme" class="ghost" aria-label="Alternar tema claro ou escuro">Tema</button>
   </div>
@@ -206,9 +209,12 @@ const SC={
 let uid=1;
 const mk=(n,d)=>({id:'e'+(uid++),name:n,date:d});
 const KEY='neon-simulador-2027';
-let st={sc:'A',events:SC.A.map(([n,d])=>mk(n,d)),enem1:'',enem2:'',extra:''};
-try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.events)){st=s;uid=s.events.length+100}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const fresh=k=>SC[k].map(([n,d])=>mk(n,d));
+let st={cur:'A',sets:{A:fresh('A'),B:fresh('B')},changed:{A:false,B:false},enem1:'',enem2:'',extra:''};
+try{const s=JSON.parse(localStorage.getItem(KEY+'-v2')||'null');if(s&&s.sets&&s.sets.A&&s.sets.B){st=s;uid=s.sets.A.length+s.sets.B.length+100}}catch(e){}
+Object.defineProperty(st,'events',{get(){return st.sets[st.cur]},set(v){st.sets[st.cur]=v},enumerable:false,configurable:true});
+const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
+const touch=()=>{st.changed[st.cur]=true};
 let sel=null;
 
 function extraBlocks(){const m={};if(st.enem1)m[st.enem1]='ENEM';if(st.enem2)m[st.enem2]='ENEM';if(st.extra)m[st.extra]='Data indisponível';return m}
@@ -307,24 +313,26 @@ function render(){
      ${e.alerts.length?'<ul class="alerts">'+e.alerts.map(a=>`<li class="${a[0]}">${a[1]}</li>`).join('')+'</ul>':''}
      <div class="dl">${e.dl.map(([n,d])=>{const dd=days(today,d);const c=dd<0&&n!=='Financeiro'?'late':(dd>=0&&dd<=14?'soon':'');return `<div class="${c}">${n}<b>${br(d)}</b></div>`}).join('')}</div>`;
     card.addEventListener('click',x=>{if(x.target.closest('input,button'))return;sel=sel===e.id?null:e.id;render()});
-    const inp=card.querySelector('input');inp.addEventListener('change',()=>{const o=st.events.find(z=>z.id===e.id);o.name=inp.value.trim()||o.name;save();render()});
-    card.querySelector('.x').addEventListener('click',()=>{if(!confirm('Remover "'+e.name+'" da simulação?'))return;st.events=st.events.filter(z=>z.id!==e.id);if(sel===e.id)sel=null;save();render()});
+    const inp=card.querySelector('input');inp.addEventListener('change',()=>{const o=st.events.find(z=>z.id===e.id);o.name=inp.value.trim()||o.name;touch();save();render()});
+    card.querySelector('.x').addEventListener('click',()=>{if(!confirm('Remover "'+e.name+'" da simulação?'))return;st.events=st.events.filter(z=>z.id!==e.id);if(sel===e.id)sel=null;touch();save();render()});
     L.appendChild(card);
   });
-  document.getElementById('bA').classList.toggle('on',st.sc==='A');
-  document.getElementById('bB').classList.toggle('on',st.sc==='B');
+  document.getElementById('bA').classList.toggle('on',st.cur==='A');
+  document.getElementById('bB').classList.toggle('on',st.cur==='B');
+  document.getElementById('mod').textContent=st.changed[st.cur]?'Cenário '+st.cur+' com alterações suas (salvas neste aparelho)':'Cenário '+st.cur+' original';
   ['enem1','enem2','extra'].forEach(k=>{document.getElementById(k).value=st[k]||''});
 }
 function moveTo(id,k){
   const e=st.events.find(x=>x.id===id);if(!e)return;
   if(st.events.some(x=>x.date===k&&x.id!==id)){toast('Já existe um evento em '+br(k));return}
-  e.date=k;sel=null;st.sc='custom';save();render();toast(e.name+' movido para '+br(k));
+  e.date=k;sel=null;touch();save();render();toast(e.name+' movido para '+br(k));
 }
-function load(s){if(st.sc!=='A'&&st.sc!=='B'&&!confirm('Carregar o Cenário '+s+'? As mudanças desta simulação serão substituídas.'))return;st.events=SC[s].map(([n,d])=>mk(n,d));st.sc=s;sel=null;save();render()}
+function load(s){st.cur=s;sel=null;save();render()}
+document.getElementById('bReset').onclick=()=>{if(!st.changed[st.cur])return toast('O Cenário '+st.cur+' já está como o original');if(!confirm('Voltar o Cenário '+st.cur+' ao original? As suas mudanças nele serão desfeitas.'))return;st.sets[st.cur]=fresh(st.cur);st.changed[st.cur]=false;sel=null;save();render();toast('Cenário '+st.cur+' restaurado')};
 document.getElementById('bA').onclick=()=>load('A');
 document.getElementById('bB').onclick=()=>load('B');
 document.getElementById('bCancel').onclick=()=>{sel=null;render()};
-document.getElementById('bAdd').onclick=()=>{const n=document.getElementById('nName').value.trim()||'Novo evento';const d=document.getElementById('nDate').value;if(!d)return;if(st.events.some(x=>x.date===d)){toast('Já existe um evento em '+br(d));return}st.events.push(mk(n,d));st.sc='custom';document.getElementById('nName').value='';save();render();toast(n+' adicionado em '+br(d))};
+document.getElementById('bAdd').onclick=()=>{const n=document.getElementById('nName').value.trim()||'Novo evento';const d=document.getElementById('nDate').value;if(!d)return;if(st.events.some(x=>x.date===d)){toast('Já existe um evento em '+br(d));return}st.events.push(mk(n,d));touch();document.getElementById('nName').value='';save();render();toast(n+' adicionado em '+br(d))};
 ['enem1','enem2','extra'].forEach(k=>document.getElementById(k).addEventListener('change',x=>{st[k]=x.target.value;save();render()}));
 const root=document.documentElement;
 try{const th=localStorage.getItem(KEY+'-tema');if(th)root.dataset.theme=th}catch(e){}
