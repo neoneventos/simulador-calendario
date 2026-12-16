@@ -144,6 +144,7 @@ button.ghost{background:transparent}
   <div class="bar">
     <button id="bA">Cenário A</button>
     <button id="bB">Cenário B</button>
+    <button id="bC">Cenário C</button>
     <button id="bReset" class="ghost">Restaurar este cenário</button>
     <span id="mod" class="hint"></span>
     <span class="spacer"></span>
@@ -178,7 +179,7 @@ button.ghost{background:transparent}
       </div>
       <div class="panel add">
         <h2>Colônia Férias UP!</h2>
-        <p class="hint">Sessões previstas, a confirmar com a UP!. Vale para os dois cenários.</p>
+        <p class="hint">Sessões previstas, a confirmar com a UP!. Vale para todos os cenários.</p>
         <div id="upList"></div>
         <div class="form" style="margin-top:8px">
           <label>Nova sessão<input id="upNew" type="date" min="2027-01-01" max="2027-12-31"></label>
@@ -212,6 +213,7 @@ button.ghost{background:transparent}
           <li>Apertado: 3 sábados livres ou menos.</li>
           <li>Dias de preparo: por padrão, todos os sábados e domingos livres da janela. Ao tocar no evento, vocês marcam ou desmarcam dias, inclusive dias de semana. Se o evento mudar de data, os dias escolhidos que continuarem na janela são mantidos.</li>
           <li>Prazos: local 90 dias antes, inscrições 60, divulgação e técnica 30, fechamento financeiro 7 dias depois.</li>
+          <li>Evento de fim de semana: ocupa o sábado e o domingo. Os prazos contam a partir do sábado, e a janela de preparo termina na sexta.</li>
         </ul>
       </div>
     </aside>
@@ -252,17 +254,19 @@ RANGES.forEach(([a,b,cls,why])=>{for(let d=parse(a);d<=parse(b);d=add(d,1)){cons
 
 const SC={
  A:[['Superstars – 5ª Edição','2027-03-21'],['FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['FamilyFest – Mês dos Pais','2027-08-15'],['Superstars – 6ª Edição','2027-09-26'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']],
- B:[['Superstars + FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['Superstars + FamilyFest – Mês dos Pais','2027-08-29'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']]};
+ B:[['Superstars + FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['Superstars + FamilyFest – Mês dos Pais','2027-08-29'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']],
+ C:[['Festival Neon de Meio de Ano (Superstars + FamilyFest + Recital)','2027-06-20',2],['Espetáculo Neon 2027','2027-11-28']]};
 let uid=1;
-const mk=(n,d)=>({id:'e'+(uid++),name:n,date:d});
+const mk=(n,d,dy)=>{const o={id:'e'+(uid++),name:n,date:d};if(dy===2)o.days=2;return o};
 const KEY='neon-simulador-2027';
-const fresh=k=>SC[k].map(([n,d])=>mk(n,d));
-let st={cur:'A',sets:{A:fresh('A'),B:fresh('B')},changed:{A:false,B:false},removed:{A:[],B:[]},enem1:'',enem2:'',extra:''};
+const fresh=k=>SC[k].map(([n,d,dy])=>mk(n,d,dy));
+let st={cur:'A',sets:{A:fresh('A'),B:fresh('B'),C:fresh('C')},changed:{A:false,B:false,C:false},removed:{A:[],B:[],C:[]},enem1:'',enem2:'',extra:''};
 try{const s=JSON.parse(localStorage.getItem(KEY+'-v2')||'null');if(s&&s.sets&&s.sets.A&&s.sets.B){st=s;uid=s.sets.A.length+s.sets.B.length+100}}catch(e){}
 Object.defineProperty(st,'events',{get(){return st.sets[st.cur]},set(v){st.sets[st.cur]=v},enumerable:false,configurable:true});
 const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,removed:st.removed,up:st.up,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
 const touch=()=>{st.changed[st.cur]=true};
 if(!st.removed)st.removed={A:[],B:[]};
+if(!st.sets.C){st.sets.C=fresh('C');st.changed.C=false}if(!st.removed.C)st.removed.C=[];
 if(!Array.isArray(st.up))st.up=[...UP_DEF];
 function upMap(){UP={};st.up.forEach(d=>{UP[d]='Colônia Férias UP!'})}
 let sel=null,mode='prep';const openCards=new Set();
@@ -273,27 +277,28 @@ function analyze(){
   upMap();
   const ev=[...st.events].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   const ex=extraBlocks();
-  const evDates=new Set(ev.map(e=>e.date));
+  const evDates=new Set();ev.forEach(e=>{evDates.add(e.date);if(e.days===2)evDates.add(iso(add(parse(e.date),-1)))});
   let prev=parse(CLASSES_START);prev=add(prev,-1);
   ev.forEach((e,i)=>{
-    const d=parse(e.date); e.alerts=[];
+    const d=parse(e.date); e.alerts=[];const st0=e.days===2?add(d,-1):d;e.start=iso(st0);
     if(d.getDay()!==0)e.alerts.push(['warn','Não cai em domingo']);
+    if(e.days===2){const k0=e.start;if(FER[k0])e.alerts.push(['bad','O sábado cai no feriado: '+FER[k0]]);else if(block[k0])e.alerts.push(['bad','O sábado cai em '+block[k0].why.toLowerCase()]);if(ex[k0])e.alerts.push(['bad','O sábado cai em data marcada: '+ex[k0]]);if(UP[k0])e.alerts.push(['warn','O sábado coincide com a colônia Férias UP!'])}
     if(FER[e.date])e.alerts.push(['bad','Cai no feriado: '+FER[e.date]]);
     else if(block[e.date])e.alerts.push(['bad','Cai em '+block[e.date].why.toLowerCase()]);
     if(COM[e.date])e.alerts.push(['bad','Cai no '+COM[e.date]]);
     if(ex[e.date])e.alerts.push(['bad','Cai em data marcada: '+ex[e.date]]);
     if(e.date<CLASSES_START)e.alerts.push(['bad','Antes da volta às aulas (11/01)']);
     const gapStart=add(prev,1);
-    if(i>0){const g=days(parse(ev[i-1].date),d);if(g<21)e.alerts.push([g<14?'bad':'warn','Só '+g+' dias depois do evento anterior'])}
+    if(i>0){const g=days(parse(ev[i-1].date),st0);if(g<21)e.alerts.push([g<14?'bad':'warn','Só '+g+' dias depois do evento anterior'])}
     let sab=0,dom=0;const auto=[],win={};
-    for(let x=new Date(gapStart);x<d;x=add(x,1)){const k=iso(x);const why=FER[k]||COM[k]||(block[k]&&block[k].why)||UP[k]||ex[k]||(evDates.has(k)?'Outro evento':'');const we=x.getDay()===0||x.getDay()===6;
+    for(let x=new Date(gapStart);x<st0;x=add(x,1)){const k=iso(x);const why=FER[k]||COM[k]||(block[k]&&block[k].why)||UP[k]||ex[k]||(evDates.has(k)?'Outro evento':'');const we=x.getDay()===0||x.getDay()===6;
       win[k]={why,we};if(why)continue;if(we)auto.push(k);if(x.getDay()===6)sab++;if(x.getDay()===0)dom++}
     e.sab=sab;e.dom=dom;e.from=gapStart;e.win=win;
     e.chosen=(Array.isArray(e.prep)?e.prep.filter(k=>win[k]&&!win[k].why):auto);
     e.custom=Array.isArray(e.prep);
     if(e.custom&&e.chosen.length<=3)e.alerts.push(['warn','Só '+e.chosen.length+' dia'+(e.chosen.length===1?'':'s')+' de preparo escolhido'+(e.chosen.length===1?'':'s')]);
     if(sab<=3)e.alerts.push(['warn','Preparo apertado: '+sab+' sábado'+(sab===1?'':'s')+' livre'+(sab===1?'':'s')]);
-    e.dl=[['Local',add(d,-90)],['Inscrições',add(d,-60)],['Divulgação',add(d,-30)],['Financeiro',add(d,7)]];
+    e.dl=[['Local',add(st0,-90)],['Inscrições',add(st0,-60)],['Divulgação',add(st0,-30)],['Financeiro',add(d,7)]];
     prev=d;
   });
   return ev;
@@ -304,7 +309,7 @@ function toast(m){T.textContent=m;T.classList.add('show');clearTimeout(tt);tt=se
 
 function render(){
   const ev=analyze();
-  const byDate={},byId={};ev.forEach(e=>{byDate[e.date]=e;byId[e.id]=e});
+  const byDate={},byId={};ev.forEach(e=>{byDate[e.date]=e;if(e.days===2)byDate[e.start]=e;byId[e.id]=e});
   const ex=extraBlocks();
   // KPIs
   const bad=ev.reduce((n,e)=>n+e.alerts.filter(a=>a[0]==='bad').length,0);
@@ -343,7 +348,7 @@ function render(){
         if(sel===e.id)c.classList.add('sel');}
       const se=sel&&byId[sel];
       if(se&&mode==='move'&&!e)c.classList.add('target');
-      if(se&&mode==='prep'&&k!==se.date){const w=se.win[k];
+      if(se&&mode==='prep'&&k!==se.date&&k!==se.start){const w=se.win[k];
         if(!w)c.classList.add('outwin');
         else if(se.chosen.includes(k)){c.classList.add('prep');if(d.getDay()===0)c.classList.add('dom');why.unshift('Dia de preparo escolhido')}
         else if(w.why){if(w.we)c.classList.add('lost')}
@@ -379,15 +384,17 @@ function render(){
     const isOpen=openCards.has(e.id)||sel===e.id;
     const prepTag=e.custom?`<span class="tag" style="background:var(--ok);color:#fff" title="Dias de preparo escolhidos">${e.chosen.length} dias</span>`:`<span class="tag ${tagCls}" title="Sábados livres para preparo">${e.sab} sáb</span>`;
     const flag=nb?`<span class="tag bt" title="Conflitos de data">${nb} conflito${nb>1?'s':''}</span>`:(nw?`<span class="tag wt" title="Avisos">${nw} aviso${nw>1?'s':''}</span>`:'');
-    card.innerHTML=`<div class="top"><span class="date">${br(e.date)}</span><span class="nm">${e.name.replace(/</g,'&lt;')}</span>${prepTag}${flag}<button class="more" aria-expanded="${isOpen}" aria-label="${isOpen?'Ocultar detalhes':'Mostrar detalhes'}" title="${isOpen?'Ocultar detalhes':'Detalhes'}">${isOpen?'▴':'▾'}</button></div>
+    card.innerHTML=`<div class="top"><span class="date">${e.days===2?br(e.start).slice(0,2)+'–'+br(e.date):br(e.date)}</span><span class="nm">${e.name.replace(/</g,'&lt;')}</span>${prepTag}${flag}<button class="more" aria-expanded="${isOpen}" aria-label="${isOpen?'Ocultar detalhes':'Mostrar detalhes'}" title="${isOpen?'Ocultar detalhes':'Detalhes'}">${isOpen?'▴':'▾'}</button></div>
      ${isOpen?`<div class="det">
-     <div class="row"><span class="tag ${tagCls}">${e.sab} sáb livres</span><span class="tag" style="background:var(--bg);color:var(--soft)">${e.dom} dom livres</span>${e.custom?`<span class="tag" style="background:var(--ok);color:#fff">${e.chosen.length} dias escolhidos</span>`:''}<span style="font-size:12px;color:var(--soft)">janela de ${br(e.from)} a ${br(add(parse(e.date),-1))}</span></div>
+     <div class="row"><span class="tag ${tagCls}">${e.sab} sáb livres</span><span class="tag" style="background:var(--bg);color:var(--soft)">${e.dom} dom livres</span>${e.custom?`<span class="tag" style="background:var(--ok);color:#fff">${e.chosen.length} dias escolhidos</span>`:''}<span style="font-size:12px;color:var(--soft)">janela de ${br(e.from)} a ${br(add(parse(e.start),-1))}</span></div>
      ${e.alerts.length?'<ul class="alerts">'+e.alerts.map(a=>`<li class="${a[0]}">${a[1]}</li>`).join('')+'</ul>':''}
+     <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--soft)">Duração<select class="dur" aria-label="Duração do evento" style="flex:1;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--bg);color:var(--ink);font:inherit"><option value="1"${e.days===2?'':' selected'}>1 dia (domingo)</option><option value="2"${e.days===2?' selected':''}>Fim de semana (sábado + domingo)</option></select></label>
      <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--soft)">Nome<input class="name" aria-label="Nome do evento" value="${e.name.replace(/"/g,'&quot;')}" style="flex:1;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--bg);font-weight:500"></label>
      <div class="dl">${e.dl.map(([n,d])=>{const dd=days(today,d);const c=dd<0&&n!=='Financeiro'?'late':(dd>=0&&dd<=14?'soon':'');return `<div class="${c}">${n}<b>${br(d)}</b></div>`}).join('')}</div>
      <div style="text-align:right;margin-top:6px"><button class="x rm">Remover evento</button></div></div>`:''}`;
     card.querySelector('.more').addEventListener('click',()=>{if(isOpen){openCards.delete(e.id);if(sel===e.id)sel=null}else openCards.add(e.id);render()});
     card.addEventListener('click',x=>{if(x.target.closest('input,button'))return;sel=sel===e.id?null:e.id;mode='prep';render()});
+    const dur=card.querySelector('.dur');if(dur)dur.addEventListener('change',()=>{const o=st.events.find(z=>z.id===e.id);const two=dur.value==='2';if(two){const sat=iso(add(parse(o.date),-1));if(st.events.some(x=>x.id!==o.id&&occ(x).includes(sat))){toast('O sábado anterior já tem outro evento');render();return}o.days=2}else delete o.days;touch();save();render();toast(two?'Agora é um fim de semana: sábado e domingo':'Agora é um evento de 1 dia')});
     const inp=card.querySelector('input');if(inp)inp.addEventListener('change',()=>{const o=st.events.find(z=>z.id===e.id);o.name=inp.value.trim()||o.name;touch();save();render()});
     const rm=card.querySelector('.rm');if(rm)rm.addEventListener('click',()=>{const o=st.events.find(z=>z.id===e.id);st.events=st.events.filter(z=>z.id!==e.id);st.removed[st.cur].unshift({id:o.id,name:o.name,date:o.date,prep:o.prep});openCards.delete(e.id);if(sel===e.id)sel=null;touch();save();render();toast('"'+o.name+'" foi para Eventos removidos')});
     L.appendChild(card);
@@ -409,17 +416,21 @@ function render(){
     RL.appendChild(row)});
   document.getElementById('bA').classList.toggle('on',st.cur==='A');
   document.getElementById('bB').classList.toggle('on',st.cur==='B');
+  document.getElementById('bC').classList.toggle('on',st.cur==='C');
   document.getElementById('mod').textContent=st.changed[st.cur]?'Cenário '+st.cur+' com alterações suas (salvas neste aparelho)':'Cenário '+st.cur+' original';
   ['enem1','enem2','extra'].forEach(k=>{document.getElementById(k).value=st[k]||''});
 }
+const occ=x=>x.days===2?[iso(add(parse(x.date),-1)),x.date]:[x.date];
 function moveTo(id,k){
   const e=st.events.find(x=>x.id===id);if(!e)return;
-  if(st.events.some(x=>x.date===k&&x.id!==id)){toast('Já existe um evento em '+br(k));return}
+  if(e.days===2&&parse(k).getDay()===6)k=iso(add(parse(k),1));
+  const want=e.days===2?[iso(add(parse(k),-1)),k]:[k];
+  if(st.events.some(x=>x.id!==id&&occ(x).some(z=>want.includes(z)))){toast('Já existe um evento nessa data');return}
   e.date=k;sel=id;mode='prep';touch();save();render();toast(e.name+' movido para '+br(k));
 }
 function togglePrep(id,k){
   const ev=analyze();const e=ev.find(x=>x.id===id);if(!e)return;const w=e.win[k];
-  if(!w){toast('Fora da janela de preparo ('+br(e.from)+' a '+br(add(parse(e.date),-1))+'). Para mudar o evento de data, use "Mover para outra data".');return}
+  if(!w){toast('Fora da janela de preparo ('+br(e.from)+' a '+br(add(parse(e.start),-1))+'). Para mudar o evento de data, use "Mover para outra data".');return}
   if(w.why){toast(br(k)+' está bloqueado: '+w.why);return}
   const o=st.events.find(x=>x.id===id);const cur=new Set(e.chosen);cur.has(k)?cur.delete(k):cur.add(k);
   o.prep=[...cur].sort();touch();save();render();
@@ -428,6 +439,7 @@ function load(s){st.cur=s;sel=null;save();render()}
 document.getElementById('bReset').onclick=()=>{if(!st.changed[st.cur])return toast('O Cenário '+st.cur+' já está como o original');if(!confirm('Voltar o Cenário '+st.cur+' ao original? As suas mudanças nele serão desfeitas.'))return;st.sets[st.cur]=fresh(st.cur);st.removed[st.cur]=[];st.changed[st.cur]=false;sel=null;save();render();toast('Cenário '+st.cur+' restaurado')};
 document.getElementById('bA').onclick=()=>load('A');
 document.getElementById('bB').onclick=()=>load('B');
+document.getElementById('bC').onclick=()=>load('C');
 document.getElementById('upAdd').onclick=()=>{const v=document.getElementById('upNew').value;if(!v)return toast('Escolha a data da sessão');if(st.up.includes(v))return toast('Já há sessão em '+br(v));st.up.push(v);document.getElementById('upNew').value='';save();render();toast('Sessão adicionada em '+br(v))};
 document.getElementById('upReset').onclick=()=>{if(!confirm('Voltar a colônia às 6 datas sugeridas?'))return;st.up=[...UP_DEF];save();render()};
 document.getElementById('bCancel').onclick=()=>{sel=null;mode='prep';render()};
