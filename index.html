@@ -233,6 +233,7 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 // Calendário fixo de 2027
 const FER={'2027-01-01':'Confraternização Universal','2027-02-08':'Carnaval','2027-02-09':'Carnaval','2027-02-10':'Quarta de Cinzas','2027-03-26':'Paixão de Cristo','2027-03-28':'Páscoa','2027-04-21':'Tiradentes','2027-05-01':'Dia do Trabalho','2027-05-27':'Corpus Christi','2027-07-09':'Revolução Constitucionalista','2027-08-20':'Aniversário de São Bernardo','2027-09-07':'Independência','2027-10-12':'N. Sra. Aparecida','2027-11-02':'Finados','2027-11-15':'Proclamação da República','2027-11-20':'Consciência Negra','2027-12-25':'Natal'};
 const COM={'2027-05-09':'Dia das Mães','2027-08-08':'Dia dos Pais'};
+const AVISO=k=>k==='2027-06-12'?'Dia dos Namorados':(k>='2027-06-24'&&k<='2027-07-25'?'período da Copa do Mundo Feminina no Brasil (24/06 a 25/07)':'');
 const RANGES=[
  ['2027-01-01','2027-01-10','rec','Recesso de janeiro'],
  ['2027-02-06','2027-02-10','emd','Carnaval'],
@@ -287,6 +288,7 @@ function analyze(){
     else if(block[e.date])e.alerts.push(['bad','Cai em '+block[e.date].why.toLowerCase()]);
     if(COM[e.date])e.alerts.push(['bad','Cai no '+COM[e.date]]);
     if(ex[e.date])e.alerts.push(['bad','Cai em data marcada: '+ex[e.date]]);
+    {const av=AVISO(e.date)||(e.days===2?AVISO(e.start):'');if(av)e.alerts.push(['warn','Atenção: '+av])}
     if(e.date<CLASSES_START)e.alerts.push(['bad','Antes da volta às aulas (11/01)']);
     const gapStart=add(prev,1);
     if(i>0){const g=days(parse(ev[i-1].date),st0);if(g<21)e.alerts.push([g<14?'bad':'warn','Só '+g+' dias depois do evento anterior'])}
