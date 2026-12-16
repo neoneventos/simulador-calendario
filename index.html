@@ -179,7 +179,8 @@ button.ghost{background:transparent}
       </div>
       <div class="panel add">
         <h2>Colônia Férias UP!</h2>
-        <p class="hint">Sessões previstas, a confirmar com a UP!. Vale para todos os cenários.</p>
+        <p class="hint">Sessões previstas, a confirmar com a UP!. As datas são as mesmas em todos os cenários; cada cenário escolhe se considera a colônia.</p>
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0 8px"><input type="checkbox" id="upOn"> <span id="upOnTxt">Considerar a colônia neste cenário</span></label>
         <div id="upList"></div>
         <div class="form" style="margin-top:8px">
           <label>Nova sessão<input id="upNew" type="date" min="2027-01-01" max="2027-12-31"></label>
@@ -256,7 +257,7 @@ RANGES.forEach(([a,b,cls,why])=>{for(let d=parse(a);d<=parse(b);d=add(d,1)){cons
 const SC={
  A:[['Superstars – 5ª Edição','2027-03-21'],['FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['FamilyFest – Mês dos Pais','2027-08-15'],['Superstars – 6ª Edição','2027-09-26'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']],
  B:[['Superstars + FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['Superstars + FamilyFest – Mês dos Pais','2027-08-29'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']],
- C:[['Festival Neon de Meio de Ano (Superstars + FamilyFest)','2027-06-20',2],['Recital de Gala – 3ª Edição','2027-09-26'],['Vídeo Clipe Kids (lançamento online)','2027-10-10','online'],['Espetáculo Neon 2027','2027-11-28']]};
+ C:[['Festival Neon de Meio de Ano (Superstars + FamilyFest)','2027-06-20',2],['Recital de Gala – 3ª Edição','2027-09-26'],['Vídeo Clipe Kids (lançamento online)','2027-12-08','online'],['Espetáculo Neon 2027','2027-11-28']]};
 let uid=1;
 const mk=(n,d,dy)=>{const o={id:'e'+(uid++),name:n,date:d};if(dy===2)o.days=2;if(dy==='online')o.online=true;return o};
 const KEY='neon-simulador-2027';
@@ -264,12 +265,14 @@ const fresh=k=>SC[k].map(([n,d,dy])=>mk(n,d,dy));
 let st={cur:'A',sets:{A:fresh('A'),B:fresh('B'),C:fresh('C')},changed:{A:false,B:false,C:false},removed:{A:[],B:[],C:[]},enem1:'',enem2:'',extra:''};
 try{const s=JSON.parse(localStorage.getItem(KEY+'-v2')||'null');if(s&&s.sets&&s.sets.A&&s.sets.B){st=s;uid=s.sets.A.length+s.sets.B.length+100}}catch(e){}
 Object.defineProperty(st,'events',{get(){return st.sets[st.cur]},set(v){st.sets[st.cur]=v},enumerable:false,configurable:true});
-const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,removed:st.removed,up:st.up,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,removed:st.removed,up:st.up,upOff:st.upOff,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
 const touch=()=>{st.changed[st.cur]=true};
 if(!st.removed)st.removed={A:[],B:[]};
-if(!st.sets.C||(!st.changed.C&&st.sets.C.length!==SC.C.length)){st.sets.C=fresh('C');st.changed.C=false}if(!st.removed.C)st.removed.C=[];
+const sigC=a=>a.map(x=>(x.name||x[0])+'@'+(x.date||x[1])).join('|');
+if(!st.sets.C||(!st.changed.C&&sigC(st.sets.C)!==sigC(SC.C))){st.sets.C=fresh('C');st.changed.C=false}
+if(!st.upOff)st.upOff={A:false,B:false,C:true};if(!st.removed.C)st.removed.C=[];
 if(!Array.isArray(st.up))st.up=[...UP_DEF];
-function upMap(){UP={};st.up.forEach(d=>{UP[d]='Colônia Férias UP!'})}
+function upMap(){UP={};if(st.upOff&&st.upOff[st.cur])return;st.up.forEach(d=>{UP[d]='Colônia Férias UP!'})}
 let sel=null,mode='prep';const openCards=new Set();
 
 function extraBlocks(){const m={};if(st.enem1)m[st.enem1]='ENEM';if(st.enem2)m[st.enem2]='ENEM';if(st.extra)m[st.extra]='Data indisponível';return m}
@@ -283,7 +286,7 @@ function analyze(){
   let prev=parse(CLASSES_START);prev=add(prev,-1);let prevIn=null;const ins=[];
   ev.forEach((e,i)=>{
     const d=parse(e.date); e.alerts=[];const st0=e.days===2?add(d,-1):d;e.start=iso(st0);
-    if(d.getDay()!==0)e.alerts.push(['warn','Não cai em domingo']);
+    if(d.getDay()!==0&&!e.online)e.alerts.push(['warn','Não cai em domingo']);
     if(e.days===2){const k0=e.start;if(FER[k0])e.alerts.push(['bad','O sábado cai no feriado: '+FER[k0]]);else if(block[k0])e.alerts.push(['bad','O sábado cai em '+block[k0].why.toLowerCase()]);if(ex[k0])e.alerts.push(['bad','O sábado cai em data marcada: '+ex[k0]]);if(UP[k0])e.alerts.push(['warn','O sábado coincide com a colônia Férias UP!'])}
     const sev=e.online?'warn':'bad',onl=e.online?' (lançamento online, não ocupa palco)':'';
     if(FER[e.date])e.alerts.push([sev,'Cai no feriado: '+FER[e.date]+onl]);
@@ -406,7 +409,8 @@ function render(){
     const rm=card.querySelector('.rm');if(rm)rm.addEventListener('click',()=>{const o=st.events.find(z=>z.id===e.id);st.events=st.events.filter(z=>z.id!==e.id);st.removed[st.cur].unshift({id:o.id,name:o.name,date:o.date,prep:o.prep});openCards.delete(e.id);if(sel===e.id)sel=null;touch();save();render();toast('"'+o.name+'" foi para Eventos removidos')});
     L.appendChild(card);
   });
-  const UL=document.getElementById('upList');UL.innerHTML='';
+  const upOn=document.getElementById('upOn');upOn.checked=!st.upOff[st.cur];document.getElementById('upOnTxt').textContent='Considerar a colônia no Cenário '+st.cur;
+  const UL=document.getElementById('upList');UL.innerHTML='';UL.style.opacity=st.upOff[st.cur]?'.45':'1';
   [...st.up].sort().forEach(k=>{const row=document.createElement('div');row.className='remrow';row.style.borderStyle='solid';
     const conf=FER[k]||COM[k]||(block[k]&&block[k].cls==='emd'?block[k].why:'')||(byDate[k]?'dia de '+byDate[k].name:'');
     row.innerHTML=`<input type="date" value="${k}" min="2027-01-01" max="2027-12-31" aria-label="Data da sessão" style="font:inherit;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)"><span class="nm" style="font-size:12px">${['dom','seg','ter','qua','qui','sex','sáb'][parse(k).getDay()]}${conf?` · <span style="color:var(--warn)">cai em ${conf}</span>`:''}</span><button class="x">Remover</button>`;
@@ -450,6 +454,7 @@ document.getElementById('bA').onclick=()=>load('A');
 document.getElementById('bB').onclick=()=>load('B');
 document.getElementById('bC').onclick=()=>load('C');
 document.getElementById('upAdd').onclick=()=>{const v=document.getElementById('upNew').value;if(!v)return toast('Escolha a data da sessão');if(st.up.includes(v))return toast('Já há sessão em '+br(v));st.up.push(v);document.getElementById('upNew').value='';save();render();toast('Sessão adicionada em '+br(v))};
+document.getElementById('upOn').onchange=x=>{st.upOff[st.cur]=!x.target.checked;save();render();toast(x.target.checked?'A colônia volta a contar no Cenário '+st.cur:'Cenário '+st.cur+' sem a colônia: os sábados dela ficam livres')};
 document.getElementById('upReset').onclick=()=>{if(!confirm('Voltar a colônia às 6 datas sugeridas?'))return;st.up=[...UP_DEF];save();render()};
 document.getElementById('bCancel').onclick=()=>{sel=null;mode='prep';render()};
 document.getElementById('bMove').onclick=()=>{mode='move';render()};
