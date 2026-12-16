@@ -210,6 +210,7 @@ button.ghost{background:transparent}
           <li>Evento em domingo, fora de feriado, feriadão, recesso, Dia das Mães e Dia dos Pais.</li>
           <li>Pelo menos 3 semanas entre um evento e outro.</li>
           <li>Sábados livres: do dia seguinte ao evento anterior (ou da volta às aulas, 11/01) até a véspera, sem feriados, emendas, recessos e o sábado da colônia.</li>
+          <li>Lançamento online (como o Vídeo Clipe Kids no Cenário C): não ocupa palco, então a janela de gravação vai da volta às aulas até a véspera do lançamento, em paralelo com os outros eventos, e ele não conta como evento anterior.</li>
           <li>Apertado: 3 sábados livres ou menos.</li>
           <li>Dias de preparo: por padrão, todos os sábados e domingos livres da janela. Ao tocar no evento, vocês marcam ou desmarcam dias, inclusive dias de semana. Se o evento mudar de data, os dias escolhidos que continuarem na janela são mantidos.</li>
           <li>Prazos: local 90 dias antes, inscrições 60, divulgação e técnica 30, fechamento financeiro 7 dias depois.</li>
@@ -291,7 +292,7 @@ function analyze(){
     if(ex[e.date])e.alerts.push(['bad','Cai em data marcada: '+ex[e.date]]);
     {const av=AVISO(e.date)||(e.days===2?AVISO(e.start):'');if(av)e.alerts.push(['warn','Atenção: '+av])}
     if(e.date<CLASSES_START)e.alerts.push(['bad','Antes da volta às aulas (11/01)']);
-    const gapStart=e.online?add(ins.length>=2?ins[ins.length-2]:add(parse(CLASSES_START),-1),1):add(prev,1);
+    const gapStart=e.online?parse(CLASSES_START):add(prev,1);
     if(prevIn&&!e.online){const g=days(prevIn,st0);if(g<21)e.alerts.push([g<14?'bad':'warn','Só '+g+' dias depois do evento anterior'])}
     let sab=0,dom=0;const auto=[],win={};
     for(let x=new Date(gapStart);x<st0;x=add(x,1)){const k=iso(x);const why=FER[k]||COM[k]||(block[k]&&block[k].why)||UP[k]||ex[k]||(evDates.has(k)?'Outro evento':'');const we=x.getDay()===0||x.getDay()===6;
@@ -301,7 +302,7 @@ function analyze(){
     e.custom=Array.isArray(e.prep);
     if(e.custom&&e.chosen.length<=3)e.alerts.push(['warn','Só '+e.chosen.length+' dia'+(e.chosen.length===1?'':'s')+' de preparo escolhido'+(e.chosen.length===1?'':'s')]);
     if(sab<=3)e.alerts.push(['warn','Preparo apertado: '+sab+' sábado'+(sab===1?'':'s')+' livre'+(sab===1?'':'s')]);
-    if(e.online)e.alerts.push(['info','Lançamento online: a gravação corre junto com o preparo do evento presencial anterior']);
+    if(e.online)e.alerts.push(['info','Lançamento online: a gravação pode acontecer em qualquer fim de semana livre desde a volta às aulas, em paralelo com os outros eventos']);
     e.dl=[['Local',add(st0,-90)],['Inscrições',add(st0,-60)],['Divulgação',add(st0,-30)],['Financeiro',add(d,7)]];
     if(!e.online){prev=d;prevIn=d;ins.push(d)}
   });
