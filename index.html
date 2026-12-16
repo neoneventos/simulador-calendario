@@ -257,7 +257,7 @@ RANGES.forEach(([a,b,cls,why])=>{for(let d=parse(a);d<=parse(b);d=add(d,1)){cons
 const SC={
  A:[['Superstars – 5ª Edição','2027-03-21'],['FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['FamilyFest – Mês dos Pais','2027-08-15'],['Superstars – 6ª Edição','2027-09-26'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']],
  B:[['Superstars + FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['Superstars + FamilyFest – Mês dos Pais','2027-08-29'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']],
- C:[['Festival Neon de Meio de Ano (Superstars + FamilyFest)','2027-06-20',2],['Recital de Gala – 3ª Edição','2027-09-26'],['Vídeo Clipe Kids (lançamento online)','2027-12-08','online'],['Espetáculo Neon 2027','2027-11-28']]};
+ C:[['Festival Neon de Meio de Ano (Superstars + FamilyFest)','2027-06-20'],['Recital de Gala – 3ª Edição','2027-09-26'],['Vídeo Clipe Kids (lançamento online)','2027-12-08','online'],['Espetáculo Neon 2027','2027-11-28']]};
 let uid=1;
 const mk=(n,d,dy)=>{const o={id:'e'+(uid++),name:n,date:d};if(dy===2)o.days=2;if(dy==='online')o.online=true;return o};
 const KEY='neon-simulador-2027';
@@ -268,7 +268,7 @@ Object.defineProperty(st,'events',{get(){return st.sets[st.cur]},set(v){st.sets[
 const save=()=>{try{localStorage.setItem(KEY+'-v2',JSON.stringify({cur:st.cur,sets:st.sets,changed:st.changed,removed:st.removed,up:st.up,upOff:st.upOff,enem1:st.enem1,enem2:st.enem2,extra:st.extra}))}catch(e){}};
 const touch=()=>{st.changed[st.cur]=true};
 if(!st.removed)st.removed={A:[],B:[]};
-const sigC=a=>a.map(x=>(x.name||x[0])+'@'+(x.date||x[1])).join('|');
+const sigC=a=>a.map(x=>Array.isArray(x)?x[0]+'@'+x[1]+'@'+(x[2]||''):x.name+'@'+x.date+'@'+(x.online?'online':(x.days||''))).join('|');
 if(!st.sets.C||(!st.changed.C&&sigC(st.sets.C)!==sigC(SC.C))){st.sets.C=fresh('C');st.changed.C=false}
 if(!st.upOff)st.upOff={A:false,B:false,C:true};if(!st.removed.C)st.removed.C=[];
 if(!Array.isArray(st.up))st.up=[...UP_DEF];
