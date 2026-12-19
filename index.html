@@ -257,7 +257,7 @@ RANGES.forEach(([a,b,cls,why])=>{for(let d=parse(a);d<=parse(b);d=add(d,1)){cons
 const SC={
  A:[['Superstars – 5ª Edição','2027-03-21'],['FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['FamilyFest – Mês dos Pais','2027-08-15'],['Superstars – 6ª Edição','2027-09-26'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']],
  B:[['Superstars + FamilyFest – Mês das Mães','2027-05-16'],['Recital de Gala – 3ª Edição','2027-06-27'],['Superstars + FamilyFest – Mês dos Pais','2027-08-29'],['Vídeo Clipe Kids','2027-10-17'],['Espetáculo Neon 2027','2027-11-28']],
- C:[['Neon Festival (Superstars + Family Time + Práticas de Bandas)','2027-06-20'],['Recital de Gala – 3ª Edição','2027-09-26'],['Vídeo Clipe Kids (lançamento online)','2027-12-08','online'],['Espetáculo Neon 2027','2027-11-28']]};
+ C:[['Neon Festival (Superstars + Family Time + Práticas de Bandas)','2027-06-20'],['Recital de Gala – 3ª Edição','2027-09-26'],['Vídeo Clipe Kids (lançamento online)','2027-10-08','online'],['Espetáculo Neon 2027','2027-11-28']]};
 let uid=1;
 const mk=(n,d,dy)=>{const o={id:'e'+(uid++),name:n,date:d};if(dy===2)o.days=2;if(dy==='online')o.online=true;return o};
 const KEY='neon-simulador-2027';
